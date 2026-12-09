@@ -11,7 +11,6 @@ import java.util.UUID;
 @AllArgsConstructor
 @Builder
 public class TaiKhoanRequest {
-    @NotBlank(message = "Mã tài khoản (code) không được để trống")
     @Size(max = 50)
     private String code;
 

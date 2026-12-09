@@ -20,8 +20,8 @@ public class SachController {
     private final SachService sachService;
 
     @GetMapping
-    public ResponseEntity<List<SachResponse>> findAll() {
-        return ResponseEntity.ok(sachService.findAll());
+    public ResponseEntity<List<SachResponse>> findAll(@RequestParam(required = false) UUID nhaCungCapId) {
+        return ResponseEntity.ok(sachService.findAll(nhaCungCapId));
     }
 
     @GetMapping("/tim-kiem")

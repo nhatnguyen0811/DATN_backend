@@ -14,5 +14,6 @@ public interface ChiTietMuonRepository extends JpaRepository<ChiTietMuon, UUID> 
     Optional<ChiTietMuon> findByCodeIgnoreCase(String code);
     List<ChiTietMuon> findByPhieuMuon_Id(UUID phieuMuonId);
     void deleteByPhieuMuon_Id(UUID phieuMuonId);
+    boolean existsByBanSaoSach_Id(UUID banSaoSachId);
     List<ChiTietMuon> findByTrangThaiTra(String trangThaiTra);
 }

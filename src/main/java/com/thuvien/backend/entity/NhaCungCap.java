@@ -39,4 +39,8 @@ public class NhaCungCap {
     @OneToMany(mappedBy = "nhaCungCap", fetch = FetchType.LAZY)
     @Builder.Default
     private List<PhieuNhap> phieuNhaps = new ArrayList<>();
+
+    @OneToMany(mappedBy = "nhaCungCap", fetch = FetchType.LAZY)
+    @Builder.Default
+    private List<NhaCungCapSach> nhaCungCapSachs = new ArrayList<>();
 }

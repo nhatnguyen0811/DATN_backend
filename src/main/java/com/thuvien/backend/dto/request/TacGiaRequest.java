@@ -11,7 +11,6 @@ import java.time.LocalDate;
 @AllArgsConstructor
 @Builder
 public class TacGiaRequest {
-    @NotBlank(message = "Mã tác giả (code) không được để trống")
     @Size(max = 50)
     private String code;
 

@@ -45,7 +45,9 @@ public class NhanVienServiceImpl implements NhanVienService {
     @Override
     @Transactional
     public NhanVienResponse create(NhanVienRequest request) {
-        String code = request.getCode().trim();
+        String code = (request.getCode() != null && !request.getCode().isBlank())
+                ? request.getCode().trim()
+                : generateUniqueCode();
         if (nhanVienRepository.existsByCodeIgnoreCase(code)) {
             throw new BusinessException(HttpStatus.CONFLICT, "LIB_DUPLICATE_CODE", "Mã nhân viên đã tồn tại: " + code);
         }
@@ -54,8 +56,8 @@ public class NhanVienServiceImpl implements NhanVienService {
                 .hoTen(request.getHoTen().trim())
                 .ngaySinh(request.getNgaySinh())
                 .gioiTinh(request.getGioiTinh())
-                .soDienThoai(request.getSoDienThoai())
-                .email(request.getEmail())
+                .soDienThoai(blankToNull(request.getSoDienThoai()))
+                .email(blankToNull(request.getEmail()))
                 .diaChi(request.getDiaChi())
                 .chucVu(request.getChucVu())
                 .ngayVaoLam(request.getNgayVaoLam())
@@ -67,16 +69,18 @@ public class NhanVienServiceImpl implements NhanVienService {
     @Transactional
     public NhanVienResponse update(UUID id, NhanVienRequest request) {
         NhanVien entity = getEntity(id);
-        String newCode = request.getCode().trim();
-        if (!entity.getCode().equalsIgnoreCase(newCode) && nhanVienRepository.existsByCodeIgnoreCase(newCode)) {
-            throw new BusinessException(HttpStatus.CONFLICT, "LIB_DUPLICATE_CODE", "Mã nhân viên đã tồn tại: " + newCode);
+        if (request.getCode() != null && !request.getCode().isBlank()) {
+            String newCode = request.getCode().trim();
+            if (!entity.getCode().equalsIgnoreCase(newCode) && nhanVienRepository.existsByCodeIgnoreCase(newCode)) {
+                throw new BusinessException(HttpStatus.CONFLICT, "LIB_DUPLICATE_CODE", "Mã nhân viên đã tồn tại: " + newCode);
+            }
+            entity.setCode(newCode);
         }
-        entity.setCode(newCode);
         entity.setHoTen(request.getHoTen().trim());
         entity.setNgaySinh(request.getNgaySinh());
         entity.setGioiTinh(request.getGioiTinh());
-        entity.setSoDienThoai(request.getSoDienThoai());
-        entity.setEmail(request.getEmail());
+        entity.setSoDienThoai(blankToNull(request.getSoDienThoai()));
+        entity.setEmail(blankToNull(request.getEmail()));
         entity.setDiaChi(request.getDiaChi());
         entity.setChucVu(request.getChucVu());
         entity.setNgayVaoLam(request.getNgayVaoLam());
@@ -87,6 +91,18 @@ public class NhanVienServiceImpl implements NhanVienService {
     @Transactional
     public void delete(UUID id) {
         nhanVienRepository.delete(getEntity(id));
+    }
+
+    private String generateUniqueCode() {
+        String candidate;
+        do {
+            candidate = "NV-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
+        } while (nhanVienRepository.existsByCodeIgnoreCase(candidate));
+        return candidate;
+    }
+
+    private String blankToNull(String value) {
+        return (value != null && !value.isBlank()) ? value.trim() : null;
     }
 
     private NhanVien getEntity(UUID id) {

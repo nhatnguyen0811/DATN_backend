@@ -9,7 +9,6 @@ import lombok.*;
 @AllArgsConstructor
 @Builder
 public class TheLoaiRequest {
-    @NotBlank(message = "Mã thể loại (code) không được để trống")
     @Size(max = 50)
     private String code;
 

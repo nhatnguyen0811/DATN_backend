@@ -45,7 +45,9 @@ public class NhaXuatBanServiceImpl implements NhaXuatBanService {
     @Override
     @Transactional
     public NhaXuatBanResponse create(NhaXuatBanRequest request) {
-        String code = request.getCode().trim();
+        String code = (request.getCode() != null && !request.getCode().isBlank())
+                ? request.getCode().trim()
+                : generateUniqueCode();
         if (nhaXuatBanRepository.existsByCodeIgnoreCase(code)) {
             throw new BusinessException(HttpStatus.CONFLICT, "LIB_DUPLICATE_CODE", "Mã NXB đã tồn tại: " + code);
         }
@@ -53,8 +55,8 @@ public class NhaXuatBanServiceImpl implements NhaXuatBanService {
                 .code(code)
                 .tenNxb(request.getTenNxb().trim())
                 .diaChi(request.getDiaChi())
-                .soDienThoai(request.getSoDienThoai())
-                .email(request.getEmail())
+                .soDienThoai(blankToNull(request.getSoDienThoai()))
+                .email(blankToNull(request.getEmail()))
                 .build();
         return toResponse(nhaXuatBanRepository.save(entity));
     }
@@ -63,15 +65,17 @@ public class NhaXuatBanServiceImpl implements NhaXuatBanService {
     @Transactional
     public NhaXuatBanResponse update(UUID id, NhaXuatBanRequest request) {
         NhaXuatBan entity = getEntity(id);
-        String newCode = request.getCode().trim();
-        if (!entity.getCode().equalsIgnoreCase(newCode) && nhaXuatBanRepository.existsByCodeIgnoreCase(newCode)) {
-            throw new BusinessException(HttpStatus.CONFLICT, "LIB_DUPLICATE_CODE", "Mã NXB đã tồn tại: " + newCode);
+        if (request.getCode() != null && !request.getCode().isBlank()) {
+            String newCode = request.getCode().trim();
+            if (!entity.getCode().equalsIgnoreCase(newCode) && nhaXuatBanRepository.existsByCodeIgnoreCase(newCode)) {
+                throw new BusinessException(HttpStatus.CONFLICT, "LIB_DUPLICATE_CODE", "Mã NXB đã tồn tại: " + newCode);
+            }
+            entity.setCode(newCode);
         }
-        entity.setCode(newCode);
         entity.setTenNxb(request.getTenNxb().trim());
         entity.setDiaChi(request.getDiaChi());
-        entity.setSoDienThoai(request.getSoDienThoai());
-        entity.setEmail(request.getEmail());
+        entity.setSoDienThoai(blankToNull(request.getSoDienThoai()));
+        entity.setEmail(blankToNull(request.getEmail()));
         return toResponse(nhaXuatBanRepository.save(entity));
     }
 
@@ -79,6 +83,18 @@ public class NhaXuatBanServiceImpl implements NhaXuatBanService {
     @Transactional
     public void delete(UUID id) {
         nhaXuatBanRepository.delete(getEntity(id));
+    }
+
+    private String generateUniqueCode() {
+        String candidate;
+        do {
+            candidate = "NXB-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
+        } while (nhaXuatBanRepository.existsByCodeIgnoreCase(candidate));
+        return candidate;
+    }
+
+    private String blankToNull(String value) {
+        return (value != null && !value.isBlank()) ? value.trim() : null;
     }
 
     private NhaXuatBan getEntity(UUID id) {

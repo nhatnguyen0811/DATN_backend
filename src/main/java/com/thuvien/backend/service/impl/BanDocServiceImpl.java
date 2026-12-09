@@ -12,6 +12,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -53,13 +54,17 @@ public class BanDocServiceImpl implements BanDocService {
     @Override
     @Transactional
     public BanDocResponse create(BanDocRequest request) {
-        String code = request.getCode().trim();
+        String code = (request.getCode() != null && !request.getCode().isBlank())
+                ? request.getCode().trim()
+                : generateUniqueCode();
         if (banDocRepository.existsByCodeIgnoreCase(code)) {
             throw new BusinessException(HttpStatus.CONFLICT, "LIB_DUPLICATE_CODE", "Mã bạn đọc đã tồn tại: " + code);
         }
         String trangThai = (request.getTrangThai() != null && !request.getTrangThai().isBlank())
                 ? request.getTrangThai().trim() : "Hoạt động";
         validateTrangThai(trangThai);
+        LocalDate ngayDangKy = request.getNgayDangKy() != null ? request.getNgayDangKy() : LocalDate.now();
+        validateDates(request.getNgaySinh(), ngayDangKy, request.getNgayHetHan());
 
         BanDoc entity = BanDoc.builder()
                 .code(code)
@@ -67,9 +72,9 @@ public class BanDocServiceImpl implements BanDocService {
                 .ngaySinh(request.getNgaySinh())
                 .gioiTinh(request.getGioiTinh())
                 .diaChi(request.getDiaChi())
-                .soDienThoai(request.getSoDienThoai())
-                .email(request.getEmail())
-                .ngayDangKy(request.getNgayDangKy())
+                .soDienThoai(blankToNull(request.getSoDienThoai()))
+                .email(blankToNull(request.getEmail()))
+                .ngayDangKy(ngayDangKy)
                 .ngayHetHan(request.getNgayHetHan())
                 .trangThai(trangThai)
                 .build();
@@ -80,20 +85,23 @@ public class BanDocServiceImpl implements BanDocService {
     @Transactional
     public BanDocResponse update(UUID id, BanDocRequest request) {
         BanDoc entity = getEntity(id);
-        String newCode = request.getCode().trim();
-        if (!entity.getCode().equalsIgnoreCase(newCode) && banDocRepository.existsByCodeIgnoreCase(newCode)) {
-            throw new BusinessException(HttpStatus.CONFLICT, "LIB_DUPLICATE_CODE", "Mã bạn đọc đã tồn tại: " + newCode);
+        if (request.getCode() != null && !request.getCode().isBlank()) {
+            String newCode = request.getCode().trim();
+            if (!entity.getCode().equalsIgnoreCase(newCode) && banDocRepository.existsByCodeIgnoreCase(newCode)) {
+                throw new BusinessException(HttpStatus.CONFLICT, "LIB_DUPLICATE_CODE", "Mã bạn đọc đã tồn tại: " + newCode);
+            }
+            entity.setCode(newCode);
         }
-        entity.setCode(newCode);
+        LocalDate ngayDangKy = request.getNgayDangKy() != null ? request.getNgayDangKy() : entity.getNgayDangKy();
+        validateDates(request.getNgaySinh(), ngayDangKy, request.getNgayHetHan());
+
         entity.setHoTen(request.getHoTen().trim());
         entity.setNgaySinh(request.getNgaySinh());
         entity.setGioiTinh(request.getGioiTinh());
         entity.setDiaChi(request.getDiaChi());
-        entity.setSoDienThoai(request.getSoDienThoai());
-        entity.setEmail(request.getEmail());
-        if (request.getNgayDangKy() != null) {
-            entity.setNgayDangKy(request.getNgayDangKy());
-        }
+        entity.setSoDienThoai(blankToNull(request.getSoDienThoai()));
+        entity.setEmail(blankToNull(request.getEmail()));
+        entity.setNgayDangKy(ngayDangKy);
         entity.setNgayHetHan(request.getNgayHetHan());
         if (request.getTrangThai() != null && !request.getTrangThai().isBlank()) {
             validateTrangThai(request.getTrangThai().trim());
@@ -115,6 +123,27 @@ public class BanDocServiceImpl implements BanDocService {
     @Transactional
     public void delete(UUID id) {
         banDocRepository.delete(getEntity(id));
+    }
+
+    private String generateUniqueCode() {
+        String generated;
+        do {
+            generated = "BD-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
+        } while (banDocRepository.existsByCodeIgnoreCase(generated));
+        return generated;
+    }
+
+    private void validateDates(LocalDate ngaySinh, LocalDate ngayDangKy, LocalDate ngayHetHan) {
+        if (ngaySinh != null && !ngaySinh.isBefore(LocalDate.now())) {
+            throw new BusinessException("Ngày sinh phải nhỏ hơn ngày hiện tại.");
+        }
+        if (ngayHetHan != null && ngayDangKy != null && ngayHetHan.isBefore(ngayDangKy)) {
+            throw new BusinessException("Ngày hết hạn thẻ phải lớn hơn hoặc bằng ngày đăng ký (" + ngayDangKy + ").");
+        }
+    }
+
+    private String blankToNull(String value) {
+        return (value == null || value.isBlank()) ? null : value.trim();
     }
 
     private void validateTrangThai(String trangThai) {

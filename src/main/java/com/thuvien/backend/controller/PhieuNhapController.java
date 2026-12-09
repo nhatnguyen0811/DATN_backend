@@ -1,6 +1,7 @@
 package com.thuvien.backend.controller;
 
 import com.thuvien.backend.dto.request.PhieuNhapRequest;
+import com.thuvien.backend.dto.request.XepKePhieuNhapRequest;
 import com.thuvien.backend.dto.response.PhieuNhapResponse;
 import com.thuvien.backend.service.PhieuNhapService;
 import jakarta.validation.Valid;
@@ -42,6 +43,11 @@ public class PhieuNhapController {
     @PutMapping("/{id}")
     public ResponseEntity<PhieuNhapResponse> update(@PathVariable UUID id, @Valid @RequestBody PhieuNhapRequest request) {
         return ResponseEntity.ok(phieuNhapService.update(id, request));
+    }
+
+    @PutMapping("/{id}/xep-ke")
+    public ResponseEntity<PhieuNhapResponse> xepKe(@PathVariable UUID id, @Valid @RequestBody XepKePhieuNhapRequest request) {
+        return ResponseEntity.ok(phieuNhapService.xepKe(id, request));
     }
 
     @DeleteMapping("/{id}")

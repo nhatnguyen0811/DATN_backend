@@ -45,7 +45,9 @@ public class TacGiaServiceImpl implements TacGiaService {
     @Override
     @Transactional
     public TacGiaResponse create(TacGiaRequest request) {
-        String code = request.getCode().trim();
+        String code = (request.getCode() != null && !request.getCode().isBlank())
+                ? request.getCode().trim()
+                : generateUniqueCode();
         if (tacGiaRepository.existsByCodeIgnoreCase(code)) {
             throw new BusinessException(HttpStatus.CONFLICT, "LIB_DUPLICATE_CODE", "Mã tác giả đã tồn tại: " + code);
         }
@@ -63,11 +65,13 @@ public class TacGiaServiceImpl implements TacGiaService {
     @Transactional
     public TacGiaResponse update(UUID id, TacGiaRequest request) {
         TacGia entity = getEntity(id);
-        String newCode = request.getCode().trim();
-        if (!entity.getCode().equalsIgnoreCase(newCode) && tacGiaRepository.existsByCodeIgnoreCase(newCode)) {
-            throw new BusinessException(HttpStatus.CONFLICT, "LIB_DUPLICATE_CODE", "Mã tác giả đã tồn tại: " + newCode);
+        if (request.getCode() != null && !request.getCode().isBlank()) {
+            String newCode = request.getCode().trim();
+            if (!entity.getCode().equalsIgnoreCase(newCode) && tacGiaRepository.existsByCodeIgnoreCase(newCode)) {
+                throw new BusinessException(HttpStatus.CONFLICT, "LIB_DUPLICATE_CODE", "Mã tác giả đã tồn tại: " + newCode);
+            }
+            entity.setCode(newCode);
         }
-        entity.setCode(newCode);
         entity.setTenTacGia(request.getTenTacGia().trim());
         entity.setNgaySinh(request.getNgaySinh());
         entity.setQuocTich(request.getQuocTich());
@@ -79,6 +83,14 @@ public class TacGiaServiceImpl implements TacGiaService {
     @Transactional
     public void delete(UUID id) {
         tacGiaRepository.delete(getEntity(id));
+    }
+
+    private String generateUniqueCode() {
+        String candidate;
+        do {
+            candidate = "TG-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
+        } while (tacGiaRepository.existsByCodeIgnoreCase(candidate));
+        return candidate;
     }
 
     private TacGia getEntity(UUID id) {

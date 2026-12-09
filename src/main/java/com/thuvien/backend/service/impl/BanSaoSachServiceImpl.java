@@ -3,10 +3,12 @@ package com.thuvien.backend.service.impl;
 import com.thuvien.backend.dto.request.BanSaoSachRequest;
 import com.thuvien.backend.dto.response.BanSaoSachResponse;
 import com.thuvien.backend.entity.BanSaoSach;
+import com.thuvien.backend.entity.KeSach;
 import com.thuvien.backend.entity.Sach;
 import com.thuvien.backend.exception.BusinessException;
 import com.thuvien.backend.exception.ResourceNotFoundException;
 import com.thuvien.backend.repository.BanSaoSachRepository;
+import com.thuvien.backend.repository.KeSachRepository;
 import com.thuvien.backend.repository.SachRepository;
 import com.thuvien.backend.service.BanSaoSachService;
 import lombok.RequiredArgsConstructor;
@@ -27,6 +29,7 @@ public class BanSaoSachServiceImpl implements BanSaoSachService {
 
     private final BanSaoSachRepository banSaoSachRepository;
     private final SachRepository sachRepository;
+    private final KeSachRepository keSachRepository;
 
     @Override
     public List<BanSaoSachResponse> findAll(UUID sachId, String tinhTrang) {
@@ -63,8 +66,12 @@ public class BanSaoSachServiceImpl implements BanSaoSachService {
     @Override
     @Transactional
     public BanSaoSachResponse create(BanSaoSachRequest request) {
-        String code = request.getCode().trim();
-        String maVach = request.getMaVach().trim();
+        String code = (request.getCode() != null && !request.getCode().isBlank())
+                ? request.getCode().trim()
+                : generateUniqueCode();
+        String maVach = (request.getMaVach() != null && !request.getMaVach().isBlank())
+                ? request.getMaVach().trim()
+                : generateUniqueMaVach(code);
         if (banSaoSachRepository.existsByCodeIgnoreCase(code)) {
             throw new BusinessException(HttpStatus.CONFLICT, "LIB_DUPLICATE_CODE", "Mã bản sao đã tồn tại: " + code);
         }
@@ -78,11 +85,13 @@ public class BanSaoSachServiceImpl implements BanSaoSachService {
                 ? request.getTinhTrang().trim() : "Sẵn sàng";
         validateTinhTrang(tinhTrang);
 
+        String resolvedViTri = validateAndResolveShelf(request.getViTri(), null, null, tinhTrang);
+
         BanSaoSach entity = BanSaoSach.builder()
                 .code(code)
                 .sach(sach)
                 .maVach(maVach)
-                .viTri(request.getViTri())
+                .viTri(resolvedViTri)
                 .ngayNhap(request.getNgayNhap())
                 .tinhTrang(tinhTrang)
                 .build();
@@ -93,28 +102,36 @@ public class BanSaoSachServiceImpl implements BanSaoSachService {
     @Transactional
     public BanSaoSachResponse update(UUID id, BanSaoSachRequest request) {
         BanSaoSach entity = getEntity(id);
-        String newCode = request.getCode().trim();
-        String newMaVach = request.getMaVach().trim();
-        if (!entity.getCode().equalsIgnoreCase(newCode) && banSaoSachRepository.existsByCodeIgnoreCase(newCode)) {
-            throw new BusinessException(HttpStatus.CONFLICT, "LIB_DUPLICATE_CODE", "Mã bản sao đã tồn tại: " + newCode);
+        String oldViTri = entity.getViTri();
+        String oldTinhTrang = entity.getTinhTrang();
+        if (request.getCode() != null && !request.getCode().isBlank()) {
+            String newCode = request.getCode().trim();
+            if (!entity.getCode().equalsIgnoreCase(newCode) && banSaoSachRepository.existsByCodeIgnoreCase(newCode)) {
+                throw new BusinessException(HttpStatus.CONFLICT, "LIB_DUPLICATE_CODE", "Mã bản sao đã tồn tại: " + newCode);
+            }
+            entity.setCode(newCode);
         }
-        if (!entity.getMaVach().equals(newMaVach) && banSaoSachRepository.existsByMaVach(newMaVach)) {
-            throw new BusinessException(HttpStatus.CONFLICT, "LIB_DUPLICATE", "Mã vạch bản sao đã tồn tại.");
+        if (request.getMaVach() != null && !request.getMaVach().isBlank()) {
+            String newMaVach = request.getMaVach().trim();
+            if (!entity.getMaVach().equals(newMaVach) && banSaoSachRepository.existsByMaVach(newMaVach)) {
+                throw new BusinessException(HttpStatus.CONFLICT, "LIB_DUPLICATE", "Mã vạch bản sao đã tồn tại.");
+            }
+            entity.setMaVach(newMaVach);
         }
         if (request.getSachId() != null && !request.getSachId().equals(entity.getSach().getId())) {
             Sach sach = sachRepository.findById(request.getSachId())
                     .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy sách với ID: " + request.getSachId()));
             entity.setSach(sach);
         }
-        entity.setCode(newCode);
-        entity.setMaVach(newMaVach);
-        entity.setViTri(request.getViTri());
+        String newTinhTrang = oldTinhTrang;
+        if (request.getTinhTrang() != null && !request.getTinhTrang().isBlank()) {
+            newTinhTrang = request.getTinhTrang().trim();
+            validateTinhTrang(newTinhTrang);
+            entity.setTinhTrang(newTinhTrang);
+        }
+        entity.setViTri(validateAndResolveShelf(request.getViTri(), oldViTri, oldTinhTrang, newTinhTrang));
         if (request.getNgayNhap() != null) {
             entity.setNgayNhap(request.getNgayNhap());
-        }
-        if (request.getTinhTrang() != null && !request.getTinhTrang().isBlank()) {
-            validateTinhTrang(request.getTinhTrang().trim());
-            entity.setTinhTrang(request.getTinhTrang().trim());
         }
         return toResponse(banSaoSachRepository.save(entity));
     }
@@ -123,6 +140,57 @@ public class BanSaoSachServiceImpl implements BanSaoSachService {
     @Transactional
     public void delete(UUID id) {
         banSaoSachRepository.delete(getEntity(id));
+    }
+
+    private String generateUniqueCode() {
+        String candidate;
+        do {
+            candidate = "BS-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
+        } while (banSaoSachRepository.existsByCodeIgnoreCase(candidate));
+        return candidate;
+    }
+
+    private String generateUniqueMaVach(String code) {
+        String candidate = "BC-" + code;
+        while (banSaoSachRepository.existsByMaVach(candidate)) {
+            candidate = "BC-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
+        }
+        return candidate;
+    }
+
+    private String validateAndResolveShelf(String requestedViTri, String oldViTri, String oldTinhTrang, String newTinhTrang) {
+        if (requestedViTri == null || requestedViTri.isBlank()) {
+            return null;
+        }
+        String trimmed = requestedViTri.trim();
+        if ("Chờ xếp kệ".equalsIgnoreCase(trimmed)) {
+            return "Chờ xếp kệ";
+        }
+        KeSach ke = keSachRepository.findByTenKeIgnoreCase(trimmed)
+                .orElseThrow(() -> new BusinessException(
+                        HttpStatus.BAD_REQUEST,
+                        "LIB_INVALID_SHELF",
+                        "Vị trí kệ \"" + trimmed + "\" không tồn tại trong danh mục Kệ sách. Vui lòng chọn kệ hợp lệ."
+                ));
+
+        boolean willOccupy = !KeSachServiceImpl.EXCLUDED_SHELF_STATUSES.contains(newTinhTrang);
+        boolean wasOccupyingSame = oldViTri != null
+                && oldViTri.equalsIgnoreCase(ke.getTenKe())
+                && oldTinhTrang != null
+                && !KeSachServiceImpl.EXCLUDED_SHELF_STATUSES.contains(oldTinhTrang);
+
+        if (willOccupy && !wasOccupyingSame) {
+            long currentOccupied = banSaoSachRepository.countByViTriIgnoreCaseAndTinhTrangNotIn(
+                    ke.getTenKe(), KeSachServiceImpl.EXCLUDED_SHELF_STATUSES);
+            if (currentOccupied + 1 > ke.getSucChua()) {
+                throw new BusinessException(
+                        HttpStatus.BAD_REQUEST,
+                        "LIB_SHELF_CAPACITY_EXCEEDED",
+                        "Kệ \"" + ke.getTenKe() + "\" đã đầy (" + currentOccupied + "/" + ke.getSucChua() + " cuốn), vui lòng chọn kệ khác."
+                );
+            }
+        }
+        return ke.getTenKe();
     }
 
     private void validateTinhTrang(String tinhTrang) {

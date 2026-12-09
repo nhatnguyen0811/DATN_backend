@@ -7,7 +7,7 @@ import java.util.List;
 import java.util.UUID;
 
 public interface SachService {
-    List<SachResponse> findAll();
+    List<SachResponse> findAll(UUID nhaCungCapId);
     List<SachResponse> search(String tuKhoa);
     SachResponse findById(UUID id);
     SachResponse findByCode(String code);

@@ -54,7 +54,9 @@ public class TaiKhoanServiceImpl implements TaiKhoanService {
     @Override
     @Transactional
     public TaiKhoanResponse create(TaiKhoanRequest request) {
-        String code = request.getCode().trim();
+        String code = (request.getCode() != null && !request.getCode().isBlank())
+                ? request.getCode().trim()
+                : generateUniqueCode();
         String username = request.getTenDangNhap().trim();
         String vaiTro = request.getVaiTro().trim();
         validateRole(vaiTro);
@@ -93,14 +95,16 @@ public class TaiKhoanServiceImpl implements TaiKhoanService {
     @Transactional
     public TaiKhoanResponse update(UUID id, TaiKhoanRequest request) {
         TaiKhoan entity = getEntity(id);
-        String newCode = request.getCode().trim();
         String vaiTro = request.getVaiTro().trim();
         validateRole(vaiTro);
 
-        if (!entity.getCode().equalsIgnoreCase(newCode) && taiKhoanRepository.existsByCodeIgnoreCase(newCode)) {
-            throw new BusinessException(HttpStatus.CONFLICT, "LIB_DUPLICATE_CODE", "Mã tài khoản đã tồn tại: " + newCode);
+        if (request.getCode() != null && !request.getCode().isBlank()) {
+            String newCode = request.getCode().trim();
+            if (!entity.getCode().equalsIgnoreCase(newCode) && taiKhoanRepository.existsByCodeIgnoreCase(newCode)) {
+                throw new BusinessException(HttpStatus.CONFLICT, "LIB_DUPLICATE_CODE", "Mã tài khoản đã tồn tại: " + newCode);
+            }
+            entity.setCode(newCode);
         }
-        entity.setCode(newCode);
         entity.setVaiTro(vaiTro);
         if (request.getMatKhau() != null && !request.getMatKhau().isBlank()) {
             entity.setMatKhauHash(passwordEncoder.encode(request.getMatKhau()));
@@ -186,6 +190,14 @@ public class TaiKhoanServiceImpl implements TaiKhoanService {
                 "MANAGE_RESERVATIONS_FINES",
                 "MANAGE_IMPORTS"
         );
+    }
+
+    private String generateUniqueCode() {
+        String candidate;
+        do {
+            candidate = "TK-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
+        } while (taiKhoanRepository.existsByCodeIgnoreCase(candidate));
+        return candidate;
     }
 
     private TaiKhoan getEntity(UUID id) {

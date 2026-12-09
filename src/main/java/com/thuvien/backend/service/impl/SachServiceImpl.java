@@ -25,17 +25,25 @@ public class SachServiceImpl implements SachService {
     private final NhaXuatBanRepository nhaXuatBanRepository;
     private final TacGiaRepository tacGiaRepository;
     private final SachTacGiaRepository sachTacGiaRepository;
+    private final NhaCungCapRepository nhaCungCapRepository;
+    private final NhaCungCapSachRepository nhaCungCapSachRepository;
     private final BanSaoSachRepository banSaoSachRepository;
 
     @Override
-    public List<SachResponse> findAll() {
+    public List<SachResponse> findAll(UUID nhaCungCapId) {
+        if (nhaCungCapId != null) {
+            return nhaCungCapSachRepository.findByNhaCungCap_Id(nhaCungCapId)
+                    .stream()
+                    .map(link -> toResponse(link.getSach()))
+                    .toList();
+        }
         return sachRepository.findAll().stream().map(this::toResponse).toList();
     }
 
     @Override
     public List<SachResponse> search(String tuKhoa) {
         if (tuKhoa == null || tuKhoa.isBlank()) {
-            return findAll();
+            return findAll(null);
         }
         String kw = tuKhoa.trim();
         return sachRepository.findByTenSachContainingIgnoreCaseOrCodeContainingIgnoreCaseOrIsbnContainingIgnoreCase(kw, kw, kw)
@@ -57,7 +65,9 @@ public class SachServiceImpl implements SachService {
     @Override
     @Transactional
     public SachResponse create(SachRequest request) {
-        String code = request.getCode().trim();
+        String code = (request.getCode() != null && !request.getCode().isBlank())
+                ? request.getCode().trim()
+                : generateUniqueCode();
         if (sachRepository.existsByCodeIgnoreCase(code)) {
             throw new BusinessException(HttpStatus.CONFLICT, "LIB_DUPLICATE_CODE", "Mã sách đã tồn tại: " + code);
         }
@@ -70,6 +80,7 @@ public class SachServiceImpl implements SachService {
         applyFields(entity, request);
         Sach saved = sachRepository.save(entity);
         syncTacGias(saved, request.getTacGiaIds());
+        syncNhaCungCaps(saved, request.getNhaCungCapIds());
         return toResponse(saved);
     }
 
@@ -77,9 +88,12 @@ public class SachServiceImpl implements SachService {
     @Transactional
     public SachResponse update(UUID id, SachRequest request) {
         Sach entity = getEntity(id);
-        String newCode = request.getCode().trim();
-        if (!entity.getCode().equalsIgnoreCase(newCode) && sachRepository.existsByCodeIgnoreCase(newCode)) {
-            throw new BusinessException(HttpStatus.CONFLICT, "LIB_DUPLICATE_CODE", "Mã sách đã tồn tại: " + newCode);
+        if (request.getCode() != null && !request.getCode().isBlank()) {
+            String newCode = request.getCode().trim();
+            if (!entity.getCode().equalsIgnoreCase(newCode) && sachRepository.existsByCodeIgnoreCase(newCode)) {
+                throw new BusinessException(HttpStatus.CONFLICT, "LIB_DUPLICATE_CODE", "Mã sách đã tồn tại: " + newCode);
+            }
+            entity.setCode(newCode);
         }
         String newIsbn = request.getIsbn() != null ? request.getIsbn().trim() : null;
         if (newIsbn != null && !newIsbn.isBlank()
@@ -87,12 +101,17 @@ public class SachServiceImpl implements SachService {
                 && sachRepository.existsByIsbn(newIsbn)) {
             throw new BusinessException(HttpStatus.CONFLICT, "LIB_DUPLICATE", "Mã ISBN đã tồn tại.");
         }
-        entity.setCode(newCode);
         applyFields(entity, request);
         Sach saved = sachRepository.save(entity);
         if (request.getTacGiaIds() != null) {
             sachTacGiaRepository.deleteBySach_Id(saved.getId());
+            sachTacGiaRepository.flush();
             syncTacGias(saved, request.getTacGiaIds());
+        }
+        if (request.getNhaCungCapIds() != null) {
+            nhaCungCapSachRepository.deleteBySach_Id(saved.getId());
+            nhaCungCapSachRepository.flush();
+            syncNhaCungCaps(saved, request.getNhaCungCapIds());
         }
         return toResponse(saved);
     }
@@ -102,6 +121,7 @@ public class SachServiceImpl implements SachService {
     public void delete(UUID id) {
         Sach entity = getEntity(id);
         sachTacGiaRepository.deleteBySach_Id(entity.getId());
+        nhaCungCapSachRepository.deleteBySach_Id(entity.getId());
         sachRepository.delete(entity);
     }
 
@@ -139,6 +159,30 @@ public class SachServiceImpl implements SachService {
         }
     }
 
+    private void syncNhaCungCaps(Sach sach, List<UUID> nhaCungCapIds) {
+        if (nhaCungCapIds == null || nhaCungCapIds.isEmpty()) {
+            return;
+        }
+        for (UUID nccId : nhaCungCapIds.stream().distinct().toList()) {
+            NhaCungCap ncc = nhaCungCapRepository.findById(nccId)
+                    .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy nhà cung cấp: " + nccId));
+            NhaCungCapSach link = NhaCungCapSach.builder()
+                    .id(new NhaCungCapSachId(ncc.getId(), sach.getId()))
+                    .nhaCungCap(ncc)
+                    .sach(sach)
+                    .build();
+            nhaCungCapSachRepository.save(link);
+        }
+    }
+
+    private String generateUniqueCode() {
+        String candidate;
+        do {
+            candidate = "S-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
+        } while (sachRepository.existsByCodeIgnoreCase(candidate));
+        return candidate;
+    }
+
     private Sach getEntity(UUID id) {
         return sachRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy sách với ID: " + id));
@@ -148,6 +192,11 @@ public class SachServiceImpl implements SachService {
         List<SachTacGia> links = sachTacGiaRepository.findBySach_Id(entity.getId());
         List<UUID> tacGiaIds = links.stream().map(l -> l.getTacGia().getId()).toList();
         List<String> tenTacGias = links.stream().map(l -> l.getTacGia().getTenTacGia()).toList();
+
+        List<NhaCungCapSach> nccLinks = nhaCungCapSachRepository.findBySach_Id(entity.getId());
+        List<UUID> nhaCungCapIds = nccLinks.stream().map(l -> l.getNhaCungCap().getId()).toList();
+        List<String> tenNhaCungCaps = nccLinks.stream().map(l -> l.getNhaCungCap().getTenNcc()).toList();
+
         int sanSang = (int) banSaoSachRepository.countBySach_IdAndTinhTrang(entity.getId(), "Sẵn sàng");
 
         return SachResponse.builder()
@@ -166,6 +215,8 @@ public class SachServiceImpl implements SachService {
                 .moTa(entity.getMoTa())
                 .tacGiaIds(tacGiaIds)
                 .tenTacGias(tenTacGias)
+                .nhaCungCapIds(nhaCungCapIds)
+                .tenNhaCungCaps(tenNhaCungCaps)
                 .soLuongSanSang(sanSang)
                 .build();
     }

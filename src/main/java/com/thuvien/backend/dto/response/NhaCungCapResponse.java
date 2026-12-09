@@ -2,6 +2,7 @@ package com.thuvien.backend.dto.response;
 
 import lombok.*;
 
+import java.util.List;
 import java.util.UUID;
 
 @Data
@@ -15,4 +16,6 @@ public class NhaCungCapResponse {
     private String diaChi;
     private String soDienThoai;
     private String email;
+    private List<UUID> sachIds;
+    private List<String> tenSachs;
 }

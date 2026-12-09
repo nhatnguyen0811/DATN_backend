@@ -17,4 +17,5 @@ public class ChiTietNhapResponse {
     private String tenSach;
     private Integer soLuong;
     private BigDecimal donGia;
+    private String viTri;
 }

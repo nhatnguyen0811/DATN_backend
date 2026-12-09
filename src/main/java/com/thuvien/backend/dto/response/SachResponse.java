@@ -26,5 +26,7 @@ public class SachResponse {
     private String moTa;
     private List<UUID> tacGiaIds;
     private List<String> tenTacGias;
+    private List<UUID> nhaCungCapIds;
+    private List<String> tenNhaCungCaps;
     private Integer soLuongSanSang;
 }

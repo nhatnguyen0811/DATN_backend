@@ -42,7 +42,9 @@ public class TheLoaiServiceImpl implements TheLoaiService {
     @Override
     @Transactional
     public TheLoaiResponse create(TheLoaiRequest request) {
-        String code = request.getCode().trim();
+        String code = (request.getCode() != null && !request.getCode().isBlank())
+                ? request.getCode().trim()
+                : generateUniqueCode();
         String ten = request.getTenTheLoai().trim();
         if (theLoaiRepository.existsByCodeIgnoreCase(code)) {
             throw new BusinessException(HttpStatus.CONFLICT, "LIB_DUPLICATE_CODE", "Mã thể loại đã tồn tại: " + code);
@@ -62,15 +64,17 @@ public class TheLoaiServiceImpl implements TheLoaiService {
     @Transactional
     public TheLoaiResponse update(UUID id, TheLoaiRequest request) {
         TheLoai entity = getEntity(id);
-        String newCode = request.getCode().trim();
-        String newTen = request.getTenTheLoai().trim();
-        if (!entity.getCode().equalsIgnoreCase(newCode) && theLoaiRepository.existsByCodeIgnoreCase(newCode)) {
-            throw new BusinessException(HttpStatus.CONFLICT, "LIB_DUPLICATE_CODE", "Mã thể loại đã tồn tại: " + newCode);
+        if (request.getCode() != null && !request.getCode().isBlank()) {
+            String newCode = request.getCode().trim();
+            if (!entity.getCode().equalsIgnoreCase(newCode) && theLoaiRepository.existsByCodeIgnoreCase(newCode)) {
+                throw new BusinessException(HttpStatus.CONFLICT, "LIB_DUPLICATE_CODE", "Mã thể loại đã tồn tại: " + newCode);
+            }
+            entity.setCode(newCode);
         }
+        String newTen = request.getTenTheLoai().trim();
         if (!entity.getTenTheLoai().equalsIgnoreCase(newTen) && theLoaiRepository.existsByTenTheLoaiIgnoreCase(newTen)) {
             throw new BusinessException(HttpStatus.CONFLICT, "LIB_DUPLICATE", "Tên thể loại đã tồn tại.");
         }
-        entity.setCode(newCode);
         entity.setTenTheLoai(newTen);
         entity.setMoTa(request.getMoTa());
         return toResponse(theLoaiRepository.save(entity));
@@ -80,6 +84,14 @@ public class TheLoaiServiceImpl implements TheLoaiService {
     @Transactional
     public void delete(UUID id) {
         theLoaiRepository.delete(getEntity(id));
+    }
+
+    private String generateUniqueCode() {
+        String candidate;
+        do {
+            candidate = "TL-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
+        } while (theLoaiRepository.existsByCodeIgnoreCase(candidate));
+        return candidate;
     }
 
     private TheLoai getEntity(UUID id) {

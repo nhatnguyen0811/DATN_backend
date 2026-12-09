@@ -12,7 +12,6 @@ import java.util.UUID;
 @AllArgsConstructor
 @Builder
 public class SachRequest {
-    @NotBlank(message = "Mã sách (code) không được để trống")
     @Size(max = 50)
     private String code;
 
@@ -41,4 +40,5 @@ public class SachRequest {
 
     private String moTa;
     private List<UUID> tacGiaIds;
+    private List<UUID> nhaCungCapIds;
 }

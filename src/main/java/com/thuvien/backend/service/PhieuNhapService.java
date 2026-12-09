@@ -1,6 +1,7 @@
 package com.thuvien.backend.service;
 
 import com.thuvien.backend.dto.request.PhieuNhapRequest;
+import com.thuvien.backend.dto.request.XepKePhieuNhapRequest;
 import com.thuvien.backend.dto.response.PhieuNhapResponse;
 
 import java.util.List;
@@ -12,5 +13,6 @@ public interface PhieuNhapService {
     PhieuNhapResponse findByCode(String code);
     PhieuNhapResponse create(PhieuNhapRequest request);
     PhieuNhapResponse update(UUID id, PhieuNhapRequest request);
+    PhieuNhapResponse xepKe(UUID id, XepKePhieuNhapRequest request);
     void delete(UUID id);
 }

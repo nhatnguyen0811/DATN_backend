@@ -69,4 +69,8 @@ public class Sach {
     @OneToMany(mappedBy = "sach", fetch = FetchType.LAZY)
     @Builder.Default
     private List<ChiTietNhap> chiTietNhaps = new ArrayList<>();
+
+    @OneToMany(mappedBy = "sach", fetch = FetchType.LAZY)
+    @Builder.Default
+    private List<NhaCungCapSach> nhaCungCapSachs = new ArrayList<>();
 }

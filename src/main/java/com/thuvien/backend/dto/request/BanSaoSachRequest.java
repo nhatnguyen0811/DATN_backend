@@ -13,14 +13,12 @@ import java.util.UUID;
 @AllArgsConstructor
 @Builder
 public class BanSaoSachRequest {
-    @NotBlank(message = "Mã bản sao (code) không được để trống")
     @Size(max = 50)
     private String code;
 
     @NotNull(message = "ID sách không được để trống")
     private UUID sachId;
 
-    @NotBlank(message = "Mã vạch không được để trống")
     @Size(max = 50)
     private String maVach;
 

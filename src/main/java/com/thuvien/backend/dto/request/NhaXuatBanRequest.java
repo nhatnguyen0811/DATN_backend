@@ -1,8 +1,6 @@
 package com.thuvien.backend.dto.request;
 
-import jakarta.validation.constraints.Email;
-import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.Size;
+import jakarta.validation.constraints.*;
 import lombok.*;
 
 @Data
@@ -10,7 +8,6 @@ import lombok.*;
 @AllArgsConstructor
 @Builder
 public class NhaXuatBanRequest {
-    @NotBlank(message = "Mã nhà xuất bản (code) không được để trống")
     @Size(max = 50)
     private String code;
 
@@ -21,10 +18,16 @@ public class NhaXuatBanRequest {
     @Size(max = 255)
     private String diaChi;
 
-    @Size(max = 15)
+    @Pattern(
+            regexp = "^$|^0[0-9]{9}$",
+            message = "Số điện thoại phải gồm đúng 10 chữ số và bắt đầu bằng số 0"
+    )
     private String soDienThoai;
 
-    @Email(message = "Email không hợp lệ")
+    @Pattern(
+            regexp = "^$|^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$",
+            message = "Email không đúng định dạng (ví dụ: ten@gmail.com)"
+    )
     @Size(max = 100)
     private String email;
 }
